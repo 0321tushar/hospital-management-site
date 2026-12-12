@@ -7,9 +7,10 @@ export default function LiveQueueBoard({ doctors = [], appointments: initialAppo
   const [lastAnnouncement, setLastAnnouncement] = useState('Welcome to PulseAura OPD. Please watch the board for your token.');
   const [filterStatus, setFilterStatus] = useState('ALL');
 
-  // Real-time synchronization: Poll backend every 4 seconds
+  // Real-time synchronization: Poll backend every 8 seconds while tab is visible
   useEffect(() => {
     const fetchLatestQueue = async () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       try {
         const latest = await api.getAppointments();
         setAppointments(latest || []);
@@ -29,7 +30,7 @@ export default function LiveQueueBoard({ doctors = [], appointments: initialAppo
       }
     };
 
-    const interval = setInterval(fetchLatestQueue, 4000);
+    const interval = setInterval(fetchLatestQueue, 8000);
     return () => clearInterval(interval);
   }, []);
 

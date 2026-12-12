@@ -1,15 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { api } from './services/api';
 import Navbar from './components/Navbar';
 import HeroBooking from './components/HeroBooking';
-import LiveQueueBoard from './components/LiveQueueBoard';
 import SpecialtiesGrid from './components/SpecialtiesGrid';
 import DoctorDirectory from './components/DoctorDirectory';
 import PatientPortal from './components/PatientPortal';
-import StaffERP from './components/StaffERP';
-import StaffAuthModal from './components/StaffAuthModal';
-import PrintModal from './components/PrintModal';
 import { SirenIcon, PhoneIcon, DropletIcon, StethoscopeIcon, LockIcon, UnlockIcon } from './components/Icons';
+
+const LiveQueueBoard = lazy(() => import('./components/LiveQueueBoard'));
+const StaffERP = lazy(() => import('./components/StaffERP'));
+const StaffAuthModal = lazy(() => import('./components/StaffAuthModal'));
+const PrintModal = lazy(() => import('./components/PrintModal'));
 
 
 export default function App() {
@@ -163,10 +164,12 @@ export default function App() {
                 </div>
               </div>
 
-              <LiveQueueBoard
-                doctors={doctors}
-                appointments={appointments}
-              />
+              <Suspense fallback={<div className="container" style={{ padding: '3rem 0', textAlign: 'center', color: 'var(--text-muted)' }}>Loading Live OPD Queue...</div>}>
+                <LiveQueueBoard
+                  doctors={doctors}
+                  appointments={appointments}
+                />
+              </Suspense>
             </div>
           ) : (
             <>
@@ -259,37 +262,45 @@ export default function App() {
           </footer>
         </main>
       ) : (
-        <StaffERP
-          hospital={hospital}
-          onUpdateHospital={(h) => setHospital(h)}
-          onPrintDocument={(doc) => setActivePrintDoc(doc)}
-          setActiveMode={setActiveMode}
-          staffSession={staffSession}
-          onUpdateStaffSession={(newSession) => {
-            sessionStorage.setItem('pulseaura_staff_session', JSON.stringify(newSession));
-            setStaffSession(newSession);
-          }}
-          onLogout={handleStaffLogout}
-          onRequestSwitchDoctor={() => setIsAuthModalOpen(true)}
-        />
+        <Suspense fallback={<div style={{ padding: '4rem 1rem', textAlign: 'center', color: 'var(--text-muted)', fontWeight: 600 }}>Loading PulseAura Staff ERP Workspace...</div>}>
+          <StaffERP
+            hospital={hospital}
+            onUpdateHospital={(h) => setHospital(h)}
+            onPrintDocument={(doc) => setActivePrintDoc(doc)}
+            setActiveMode={setActiveMode}
+            staffSession={staffSession}
+            onUpdateStaffSession={(newSession) => {
+              sessionStorage.setItem('pulseaura_staff_session', JSON.stringify(newSession));
+              setStaffSession(newSession);
+            }}
+            onLogout={handleStaffLogout}
+            onRequestSwitchDoctor={() => setIsAuthModalOpen(true)}
+          />
+        </Suspense>
       )}
 
       {/* Staff PIN Authentication Modal */}
-      <StaffAuthModal
-        isOpen={isAuthModalOpen}
-        onClose={() => setIsAuthModalOpen(false)}
-        onAuthenticated={handleStaffAuthenticated}
-        doctors={doctors}
-        currentDoctorId={staffSession?.doctorId}
-      />
+      {isAuthModalOpen && (
+        <Suspense fallback={null}>
+          <StaffAuthModal
+            isOpen={isAuthModalOpen}
+            onClose={() => setIsAuthModalOpen(false)}
+            onAuthenticated={handleStaffAuthenticated}
+            doctors={doctors}
+            currentDoctorId={staffSession?.doctorId}
+          />
+        </Suspense>
+      )}
 
       {/* Official Print Preview Modal */}
       {activePrintDoc && (
-        <PrintModal
-          document={activePrintDoc}
-          hospital={hospital}
-          onClose={() => setActivePrintDoc(null)}
-        />
+        <Suspense fallback={null}>
+          <PrintModal
+            document={activePrintDoc}
+            hospital={hospital}
+            onClose={() => setActivePrintDoc(null)}
+          />
+        </Suspense>
       )}
     </div>
   );

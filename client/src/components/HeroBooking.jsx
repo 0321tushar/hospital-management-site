@@ -36,6 +36,8 @@ export default function HeroBooking({ doctors, hospital, onAppointmentBooked, se
   const [bookingAlert, setBookingAlert] = useState(null);
   const [openDropdown, setOpenDropdown] = useState(null);
 
+  const [preloadSlides, setPreloadSlides] = useState(false);
+
   // Sync when doctor is selected from "Find a Doctor" directory
   useEffect(() => {
     if (selectedDoctorForBooking) {
@@ -47,12 +49,16 @@ export default function HeroBooking({ doctors, hospital, onAppointmentBooked, se
     }
   }, [selectedDoctorForBooking]);
 
-  // Auto-change background image every 5 seconds
+  // Defer secondary hero slide images until initial paint settles
   useEffect(() => {
+    const preloadTimer = setTimeout(() => setPreloadSlides(true), 2000);
     const timer = setInterval(() => {
       setCurrentSlide((prev) => (prev + 1) % HERO_IMAGES.length);
     }, 5000);
-    return () => clearInterval(timer);
+    return () => {
+      clearTimeout(preloadTimer);
+      clearInterval(timer);
+    };
   }, []);
 
   const departments = [
@@ -150,23 +156,26 @@ export default function HeroBooking({ doctors, hospital, onAppointmentBooked, se
         overflow: 'hidden',
         backgroundColor: '#090d16'
       }}>
-        {HERO_IMAGES.map((img, idx) => (
-          <div
-            key={idx}
-            style={{
-              position: 'absolute',
-              inset: 0,
-              backgroundImage: `url(${img.url})`,
-              backgroundSize: 'cover',
-              backgroundPosition: 'center center',
-              opacity: currentSlide === idx ? 1 : 0,
-              transform: currentSlide === idx ? 'scale(1.02)' : 'scale(1)',
-              filter: 'brightness(0.92) contrast(1.05) saturate(1.1)',
-              transition: 'opacity 1.2s cubic-bezier(0.4, 0, 0.2, 1), transform 5s ease-out',
-              zIndex: currentSlide === idx ? 1 : 0
-            }}
-          />
-        ))}
+        {HERO_IMAGES.map((img, idx) => {
+          const shouldLoad = idx === 0 || idx === currentSlide || preloadSlides;
+          return (
+            <div
+              key={idx}
+              style={{
+                position: 'absolute',
+                inset: 0,
+                backgroundImage: shouldLoad ? `url(${img.url})` : 'none',
+                backgroundSize: 'cover',
+                backgroundPosition: 'center center',
+                opacity: currentSlide === idx ? 1 : 0,
+                transform: currentSlide === idx ? 'scale(1.02)' : 'scale(1)',
+                filter: 'brightness(0.92) contrast(1.05) saturate(1.1)',
+                transition: 'opacity 1.2s cubic-bezier(0.4, 0, 0.2, 1), transform 5s ease-out',
+                zIndex: currentSlide === idx ? 1 : 0
+              }}
+            />
+          );
+        })}
 
         {/* Cinematic Vignette Overlay: Dark on the left for crisp white typography, clear & transparent on right so the photo is richly visible */}
         <div style={{

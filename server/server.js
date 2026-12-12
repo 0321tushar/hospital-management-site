@@ -34,41 +34,69 @@ const PORT = process.env.PORT || 5000;
 app.use(cors());
 app.use(express.json());
 
-// Auto-seed MongoDB on initial successful connection if database is empty
+let seedPromise = null;
+let seedingComplete = false;
+
+// Safely seed any empty collections without aborting on concurrent/partial runs
 const autoSeedIfEmpty = async () => {
-  try {
-    const docCount = await Doctor.countDocuments();
-    if (docCount === 0) {
-      console.log('[MongoDB Auto-Seed]: Populating initial healthcare records...');
-      await Hospital.create(seedHospitalData.hospital);
-      await Doctor.insertMany(seedHospitalData.doctors);
-      await Patient.insertMany(seedHospitalData.patients);
-      await Bed.insertMany(seedHospitalData.beds);
-      await Medicine.insertMany(seedHospitalData.medicines);
-      await Appointment.insertMany(seedHospitalData.appointments);
-      if (seedHospitalData.staffUsers) {
-        await StaffUser.insertMany(seedHospitalData.staffUsers);
-      }
-      console.log('[MongoDB Auto-Seed]: Finished seeding initial documents!');
+  if (seedingComplete) return;
+  if (seedPromise) return seedPromise;
+
+  seedPromise = (async () => {
+    try {
+      const seedCollection = async (Model, docs, label) => {
+        if (!docs || (Array.isArray(docs) && docs.length === 0)) return;
+        try {
+          const count = await Model.countDocuments();
+          if (count === 0) {
+            if (Array.isArray(docs)) {
+              await Model.insertMany(docs, { ordered: false });
+            } else {
+              await Model.create(docs);
+            }
+            console.log(`[MongoDB Auto-Seed]: Populated ${label}`);
+          }
+        } catch (err) {
+          if (err?.code !== 11000) {
+            console.warn(`[MongoDB Auto-Seed Warning - ${label}]:`, err.message);
+          }
+        }
+      };
+
+      await Promise.all([
+        seedCollection(Hospital, seedHospitalData.hospital, 'hospital'),
+        seedCollection(Doctor, seedHospitalData.doctors, 'doctors'),
+        seedCollection(Patient, seedHospitalData.patients, 'patients'),
+        seedCollection(Bed, seedHospitalData.beds, 'beds'),
+        seedCollection(Medicine, seedHospitalData.medicines, 'medicines'),
+        seedCollection(Appointment, seedHospitalData.appointments, 'appointments'),
+        seedCollection(StaffUser, seedHospitalData.staffUsers, 'staffUsers')
+      ]);
+
+      seedingComplete = true;
+    } finally {
+      seedPromise = null;
     }
-  } catch (err) {
-    console.warn('[MongoDB Auto-Seed Warning]:', err.message);
+  })();
+
+  return seedPromise;
+};
+
+const ensureDatabaseReady = async () => {
+  const connected = await connectDB();
+  setMongoLive(connected);
+  if (connected && !seedingComplete) {
+    await autoSeedIfEmpty();
   }
 };
 
-// Connect to Database
-connectDB().then(async (connected) => {
-  setMongoLive(connected);
-  if (connected) {
-    await autoSeedIfEmpty();
-  }
-});
+// Warm up DB connection on module load
+ensureDatabaseReady();
 
-// Serverless DB connection assurance
+// Serverless DB connection & seed assurance before handling requests
 app.use(async (req, res, next) => {
-  if (!getIsMongoLive()) {
-    const connected = await connectDB();
-    setMongoLive(connected);
+  if (!getIsMongoLive() || !seedingComplete) {
+    await ensureDatabaseReady();
   }
   next();
 });

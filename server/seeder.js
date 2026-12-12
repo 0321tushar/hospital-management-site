@@ -175,20 +175,6 @@ export const seedHospitalData = {
       registrationDate: "2026-03-01"
     },
     {
-      uhid: "PA-2026-0056",
-      name: "Devendra Singh Rawat",
-      age: 64,
-      gender: "Male",
-      phone: "+91 97180-22134",
-      email: "devendra.rawat@example.com",
-      bloodGroup: "A+",
-      address: "C-12, Vasant Kunj, New Delhi",
-      emergencyContact: "Aman Rawat (Son) - 97180-22135",
-      allergies: "Aspirin (gastric sensitivity)",
-      chronicConditions: ["Coronary Artery Disease (CAD)", "Dyslipidemia"],
-      registrationDate: "2026-03-01"
-    },
-    {
       uhid: "PA-2026-0104",
       name: "Harishankar Trivedi",
       age: 62,
