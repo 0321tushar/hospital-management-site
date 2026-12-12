@@ -485,7 +485,7 @@ export default function HeroBooking({ doctors, hospital, onAppointmentBooked, se
                   value={department}
                   onChange={(val) => { setDepartment(val); setDoctorId(''); setTimeSlot(''); setOpenDropdown(null); }}
                   isOpen={openDropdown === 'dept'}
-                  onToggle={(open) => setOpenDropdown(open ? 'dept' : null)}
+                  onToggle={(open) => setOpenDropdown((prev) => (open ? 'dept' : prev === 'dept' ? null : prev))}
                   darkMode={darkMode}
                 />
               </div>
@@ -497,7 +497,7 @@ export default function HeroBooking({ doctors, hospital, onAppointmentBooked, se
                   value={doctorId}
                   onChange={(val) => { setDoctorId(val); setTimeSlot(''); setOpenDropdown(null); }}
                   isOpen={openDropdown === 'doc'}
-                  onToggle={(open) => setOpenDropdown(open ? 'doc' : null)}
+                  onToggle={(open) => setOpenDropdown((prev) => (open ? 'doc' : prev === 'doc' ? null : prev))}
                   currency={hospital?.currency || '₹'}
                   darkMode={darkMode}
                 />

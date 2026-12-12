@@ -80,6 +80,51 @@ function SpecialtyIcon({ deptId, size = 16, color = '#ffffff' }) {
 }
 
 /**
+ * Shared dropdown open/close state, outside-click dismissal, and Escape handling.
+ * Attaches global listeners only while open so closed siblings never hijack clicks.
+ */
+function useDropdownControls(controlledIsOpen, onToggle) {
+  const [internalIsOpen, setInternalIsOpen] = useState(false);
+  const isOpen = controlledIsOpen !== undefined ? controlledIsOpen : internalIsOpen;
+  const dropdownRef = useRef(null);
+  const onToggleRef = useRef(onToggle);
+  onToggleRef.current = onToggle;
+
+  const setIsOpen = (next) => {
+    const resolved = typeof next === 'function' ? next(isOpen) : next;
+    if (onToggleRef.current) onToggleRef.current(resolved);
+    else setInternalIsOpen(resolved);
+  };
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    function handleClickOutside(e) {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        if (onToggleRef.current) onToggleRef.current(false);
+        else setInternalIsOpen(false);
+      }
+    }
+
+    function handleKeyDown(e) {
+      if (e.key === 'Escape') {
+        if (onToggleRef.current) onToggleRef.current(false);
+        else setInternalIsOpen(false);
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen]);
+
+  return { isOpen, setIsOpen, dropdownRef };
+}
+
+/**
  * Custom Animated Doctor Selection Dropdown with Modern Vector Icons
  */
 export function CustomDoctorSelect({
@@ -92,29 +137,12 @@ export function CustomDoctorSelect({
   isOpen: controlledIsOpen,
   onToggle
 }) {
-  const [internalIsOpen, setInternalIsOpen] = useState(false);
-  const isOpen = controlledIsOpen !== undefined ? controlledIsOpen : internalIsOpen;
-  const setIsOpen = (next) => {
-    if (onToggle) onToggle(typeof next === 'function' ? next(isOpen) : next);
-    else setInternalIsOpen(next);
-  };
+  const { isOpen, setIsOpen, dropdownRef } = useDropdownControls(controlledIsOpen, onToggle);
 
   const [search, setSearch] = useState('');
-  const dropdownRef = useRef(null);
   const searchInputRef = useRef(null);
 
   const selectedDoctor = doctors.find(d => d.id === value);
-
-  // Close when clicking outside
-  useEffect(() => {
-    function handleClickOutside(e) {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-        setIsOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
 
   // Focus search input when dropdown opens
   useEffect(() => {
@@ -125,17 +153,6 @@ export function CustomDoctorSelect({
     } else {
       setSearch('');
     }
-  }, [isOpen]);
-
-  // Handle escape key
-  useEffect(() => {
-    function handleKeyDown(e) {
-      if (e.key === 'Escape' && isOpen) {
-        setIsOpen(false);
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen]);
 
   const filteredDoctors = doctors.filter(d => {
@@ -416,29 +433,12 @@ export function CustomDepartmentSelect({
   isOpen: controlledIsOpen,
   onToggle
 }) {
-  const [internalIsOpen, setInternalIsOpen] = useState(false);
-  const isOpen = controlledIsOpen !== undefined ? controlledIsOpen : internalIsOpen;
-  const setIsOpen = (next) => {
-    if (onToggle) onToggle(typeof next === 'function' ? next(isOpen) : next);
-    else setInternalIsOpen(next);
-  };
-
-  const dropdownRef = useRef(null);
+  const { isOpen, setIsOpen, dropdownRef } = useDropdownControls(controlledIsOpen, onToggle);
 
   const selectedDept = departments.find(d => d.id === value);
   const selectedDeptConfig = selectedDept
     ? (DEPT_CONFIG[selectedDept.id] || DEPT_CONFIG.default)
     : null;
-
-  useEffect(() => {
-    function handleClickOutside(e) {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-        setIsOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
 
   return (
     <div className="custom-dropdown-container" ref={dropdownRef}>
@@ -501,6 +501,14 @@ export function CustomDepartmentSelect({
               }}
               role="option"
               aria-selected={!value}
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onChange('');
+                  setIsOpen(false);
+                }
+              }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                 <div style={{
@@ -540,6 +548,14 @@ export function CustomDepartmentSelect({
                   }}
                   role="option"
                   aria-selected={isSelected}
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onChange(dept.id);
+                      setIsOpen(false);
+                    }
+                  }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                     <div style={{
