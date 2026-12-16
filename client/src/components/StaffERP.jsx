@@ -193,8 +193,10 @@ export default function StaffERP({
     }
   };
 
-  // Find active doctor record (reactive to selectedDoctorId or sessionDoctorId)
-  const effectiveDoctorId = selectedDoctorId || sessionDoctorId || 'DOC-101';
+  // Find active doctor record (strictly locked to sessionDoctorId when logged in as Doctor)
+  const effectiveDoctorId = isDoctorRole
+    ? sessionDoctorId
+    : (selectedDoctorId || sessionDoctorId || 'ALL');
   const currentDoctor = doctors.find(d => d.id === effectiveDoctorId) || doctors[0] || {
     id: effectiveDoctorId,
     name: staffSession?.doctorName || 'Consultant Specialist',
@@ -202,22 +204,13 @@ export default function StaffERP({
     opdRoom: staffSession?.opdRoom || 'Chamber'
   };
 
-  // Instant Doctor Switch Handler (Doctor-Wise View)
+  // Admin-only chamber filter switch (Doctors must re-authenticate via PIN to switch profiles)
   const handleSwitchDoctor = (newDocId) => {
-    setSelectedDoctorId(newDocId);
-    const doc = doctors.find(d => d.id === newDocId);
-    const newSession = {
-      role: newDocId === 'ALL' ? 'Admin' : 'Doctor',
-      doctorId: newDocId,
-      doctorName: doc ? doc.name : 'Hospital Administrator',
-      department: doc ? (doc.departmentName || doc.specialty) : 'All Departments',
-      opdRoom: doc ? doc.opdRoom : 'Room 101',
-      authenticatedAt: new Date().toISOString()
-    };
-    sessionStorage.setItem('pulseaura_staff_session', JSON.stringify(newSession));
-    if (onUpdateStaffSession) {
-      onUpdateStaffSession(newSession);
+    if (isDoctorRole) {
+      showToast('Doctor accounts are isolated. Use "Switch Doctor Profile" with a PIN to log into another doctor desk.', 'warning', 'Privacy Isolation Active');
+      return;
     }
+    setSelectedDoctorId(newDocId);
     setSelectedPatientUhid('');
   };
 
@@ -840,86 +833,90 @@ export default function StaffERP({
               </div>
             </div>
 
-            {/* Direct Doctor Selection Dropdown */}
-            <div style={{ minWidth: '320px', maxWidth: '440px', flex: '1' }}>
-              <label style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--primary)', display: 'block', marginBottom: '0.35rem' }}>
-                Select Doctor Profile (Switch Case View):
-              </label>
-              <select
-                value={effectiveDoctorId}
-                onChange={(e) => handleSwitchDoctor(e.target.value)}
-                className="form-control"
-                style={{
-                  fontSize: '0.88rem',
-                  padding: '0.65rem 0.85rem',
-                  fontWeight: 700,
-                  borderColor: 'var(--primary)',
-                  backgroundColor: 'var(--bg-app)',
-                  cursor: 'pointer',
-                  boxShadow: '0 2px 8px rgba(2, 132, 199, 0.15)'
-                }}
-              >
-                {effectiveDoctorId === 'ALL' && (
-                  <option value="ALL">All Doctors (Master Admin Overview)</option>
-                )}
-                {doctors.map(d => (
-                  <option key={d.id} value={d.id}>
-                    {d.name} ({d.specialty} • {d.opdRoom})
-                  </option>
-                ))}
-                {effectiveDoctorId !== 'ALL' && (
-                  <option value="ALL">All Doctors (Master Admin Overview)</option>
-                )}
-              </select>
-            </div>
-          </div>
-
-          {/* Quick Doctor Pills Navigation */}
-          <div className="flex gap-2" style={{ overflowX: 'auto', paddingTop: '1rem', marginTop: '1rem', borderTop: '1px solid rgba(2, 132, 199, 0.15)' }}>
-            {doctors.map(d => {
-              const count = appointments.filter(a => a.doctorId === d.id).length;
-              const isSelected = effectiveDoctorId === d.id;
-              return (
-                <button
-                  key={d.id}
-                  onClick={() => handleSwitchDoctor(d.id)}
-                  className={`btn btn-sm ${isSelected ? 'btn-primary' : 'btn-secondary'}`}
+            {/* Direct Doctor Selection Dropdown (Admin Overview Only) */}
+            {!isDoctorRole && (
+              <div style={{ minWidth: '320px', maxWidth: '440px', flex: '1' }}>
+                <label style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--primary)', display: 'block', marginBottom: '0.35rem' }}>
+                  Select Doctor Profile (Switch Case View):
+                </label>
+                <select
+                  value={effectiveDoctorId}
+                  onChange={(e) => handleSwitchDoctor(e.target.value)}
+                  className="form-control"
                   style={{
-                    fontSize: '0.78rem',
-                    padding: '0.35rem 0.75rem',
-                    whiteSpace: 'nowrap',
-                    fontWeight: isSelected ? 800 : 500,
-                    boxShadow: isSelected ? '0 4px 12px rgba(2, 132, 199, 0.3)' : 'none'
+                    fontSize: '0.88rem',
+                    padding: '0.65rem 0.85rem',
+                    fontWeight: 700,
+                    borderColor: 'var(--primary)',
+                    backgroundColor: 'var(--bg-app)',
+                    cursor: 'pointer',
+                    boxShadow: '0 2px 8px rgba(2, 132, 199, 0.15)'
                   }}
                 >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                    <StethoscopeIcon size={13} color={isSelected ? '#ffffff' : 'var(--primary)'} />
-                    <span>{d.name}</span>
-                  </span>
-                  <span style={{
-                    fontSize: '0.68rem',
-                    padding: '0.1rem 0.4rem',
-                    borderRadius: '9999px',
-                    backgroundColor: isSelected ? 'rgba(255,255,255,0.25)' : 'var(--bg-muted)',
-                    marginLeft: '0.3rem',
-                    fontWeight: 700
-                  }}>
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
-            <button
-              onClick={() => handleSwitchDoctor('ALL')}
-              className={`btn btn-sm ${effectiveDoctorId === 'ALL' ? 'btn-primary' : 'btn-secondary'}`}
-              style={{ fontSize: '0.78rem', padding: '0.35rem 0.75rem', whiteSpace: 'nowrap' }}
-            >
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                <UsersIcon size={13} color={effectiveDoctorId === 'ALL' ? '#ffffff' : 'var(--primary)'} />
-                <span>All Doctors ({appointments.length})</span>
-              </span>
-            </button>
+                  {effectiveDoctorId === 'ALL' && (
+                    <option value="ALL">All Doctors (Master Admin Overview)</option>
+                  )}
+                  {doctors.map(d => (
+                    <option key={d.id} value={d.id}>
+                      {d.name} ({d.specialty} • {d.opdRoom})
+                    </option>
+                  ))}
+                  {effectiveDoctorId !== 'ALL' && (
+                    <option value="ALL">All Doctors (Master Admin Overview)</option>
+                  )}
+                </select>
+              </div>
+            )}
           </div>
+
+          {/* Quick Doctor Pills Navigation (Admin Overview Only) */}
+          {!isDoctorRole && (
+            <div className="flex gap-2" style={{ overflowX: 'auto', paddingTop: '1rem', marginTop: '1rem', borderTop: '1px solid rgba(2, 132, 199, 0.15)' }}>
+              {doctors.map(d => {
+                const count = appointments.filter(a => a.doctorId === d.id).length;
+                const isSelected = effectiveDoctorId === d.id;
+                return (
+                  <button
+                    key={d.id}
+                    onClick={() => handleSwitchDoctor(d.id)}
+                    className={`btn btn-sm ${isSelected ? 'btn-primary' : 'btn-secondary'}`}
+                    style={{
+                      fontSize: '0.78rem',
+                      padding: '0.35rem 0.75rem',
+                      whiteSpace: 'nowrap',
+                      fontWeight: isSelected ? 800 : 500,
+                      boxShadow: isSelected ? '0 4px 12px rgba(2, 132, 199, 0.3)' : 'none'
+                    }}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                      <StethoscopeIcon size={13} color={isSelected ? '#ffffff' : 'var(--primary)'} />
+                      <span>{d.name}</span>
+                    </span>
+                    <span style={{
+                      fontSize: '0.68rem',
+                      padding: '0.1rem 0.4rem',
+                      borderRadius: '9999px',
+                      backgroundColor: isSelected ? 'rgba(255,255,255,0.25)' : 'var(--bg-muted)',
+                      marginLeft: '0.3rem',
+                      fontWeight: 700
+                    }}>
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+              <button
+                onClick={() => handleSwitchDoctor('ALL')}
+                className={`btn btn-sm ${effectiveDoctorId === 'ALL' ? 'btn-primary' : 'btn-secondary'}`}
+                style={{ fontSize: '0.78rem', padding: '0.35rem 0.75rem', whiteSpace: 'nowrap' }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <UsersIcon size={13} color={effectiveDoctorId === 'ALL' ? '#ffffff' : 'var(--primary)'} />
+                  <span>All Doctors ({appointments.length})</span>
+                </span>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* TAB 1: DOCTOR-WISE CASES & QUEUE */}
@@ -1148,12 +1145,12 @@ export default function StaffERP({
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
                     <thead>
                       <tr style={{ background: 'var(--bg-muted)', textAlign: 'left' }}>
-                        <th style={{ padding: '0.85rem 0.75rem', width: '75px' }}>Token</th>
-                        <th style={{ padding: '0.85rem 0.75rem', minWidth: '180px' }}>Patient Name & UHID</th>
-                        <th style={{ padding: '0.85rem 0.75rem', width: '95px', whiteSpace: 'nowrap' }}>Slot Time</th>
-                        <th style={{ padding: '0.85rem 0.75rem', minWidth: '180px' }}>Chief Complaint</th>
-                        <th style={{ padding: '0.85rem 1rem', width: '165px', minWidth: '165px', textAlign: 'center' }}>Current Status</th>
-                        <th style={{ padding: '0.85rem 1rem', minWidth: isDoctorRole ? '475px' : '555px', textAlign: 'right' }}>Doctor Chamber Actions</th>
+                        <th style={{ padding: '0.75rem 0.55rem', width: '68px' }}>Token</th>
+                        <th style={{ padding: '0.75rem 0.55rem', minWidth: '165px' }}>Patient Name & UHID</th>
+                        <th style={{ padding: '0.75rem 0.55rem', width: '85px', whiteSpace: 'nowrap' }}>Slot Time</th>
+                        <th style={{ padding: '0.75rem 0.55rem', minWidth: '150px' }}>Chief Complaint</th>
+                        <th style={{ padding: '0.75rem 0.55rem', width: '148px', minWidth: '148px', textAlign: 'center' }}>Current Status</th>
+                        <th style={{ padding: '0.75rem 0.65rem', textAlign: 'right' }}>Doctor Chamber Actions</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1231,14 +1228,14 @@ export default function StaffERP({
                               </span>
                             </div>
                           </td>
-                          <td style={{ padding: '0.85rem 1rem', minWidth: isDoctorRole ? '475px' : '555px', textAlign: 'right', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
+                          <td style={{ padding: '0.75rem 0.65rem', textAlign: 'right', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
                             <div style={{
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'flex-end',
-                              gap: '0.45rem',
+                              gap: '0.35rem',
                               whiteSpace: 'nowrap',
-                              flexWrap: 'nowrap'
+                              flexWrap: 'wrap'
                             }}>
                               {/* Slot 1: Call / Recall (96px x 32px) */}
                               {a.status === 'In Consultation' ? (
