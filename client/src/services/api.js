@@ -364,15 +364,16 @@ export const api = {
   },
 
   async admitBed(bedId, data) {
-    try {
-      const res = await fetch(`${API_BASE}/beds/${bedId}/admit`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data)
-      });
-      if (res.ok) return await res.json();
-    } catch (e) {}
-    return { id: bedId, status: 'Occupied', ...data };
+    const res = await fetch(`${API_BASE}/beds/${bedId}/admit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(payload.error || 'Failed to admit patient to bed');
+    }
+    return payload;
   },
 
   async dischargeBed(bedId) {

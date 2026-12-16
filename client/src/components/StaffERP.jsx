@@ -83,6 +83,7 @@ export default function StaffERP({
   const [admitPatientUhid, setAdmitPatientUhid] = useState('');
   const [admitDoctorName, setAdmitDoctorName] = useState('');
   const [admitDiagnosis, setAdmitDiagnosis] = useState('');
+  const [directAdmitModal, setDirectAdmitModal] = useState(null);
 
   // Hospital Configurator Form
   const [hospForm, setHospForm] = useState({
@@ -285,6 +286,63 @@ export default function StaffERP({
     setActiveTab('emr');
   };
 
+  // Open direct IPD admission modal for a patient from Doctor OPD Queue or EMR
+  const handleOpenDirectAdmit = ({ uhid, patientName, appointmentId = null, appointmentStatus = null, initialDiagnosis = '' }) => {
+    const existingBed = beds.find(b => b.status === 'Occupied' && b.patientUhid === uhid);
+    if (existingBed) {
+      showToast(
+        `${patientName} is already admitted to ${existingBed.id} (${existingBed.ward}).`,
+        'info',
+        'Already Admitted'
+      );
+      setActiveTab('ipd');
+      return;
+    }
+
+    const availableBeds = beds.filter(b => b.status === 'Available');
+    setDirectAdmitModal({
+      uhid,
+      patientName,
+      appointmentId,
+      appointmentStatus,
+      bedId: availableBeds[0]?.id || '',
+      diagnosis: initialDiagnosis || '',
+      markCompleted: Boolean(appointmentId && appointmentStatus !== 'Completed'),
+      submitting: false
+    });
+  };
+
+  const handleConfirmDirectAdmit = async (e) => {
+    e.preventDefault();
+    if (!directAdmitModal) return;
+    if (!directAdmitModal.bedId) {
+      return showToast('No available IPD bed selected for admission.', 'warning', 'Select Bed');
+    }
+
+    setDirectAdmitModal(prev => (prev ? { ...prev, submitting: true } : prev));
+    try {
+      await api.admitBed(directAdmitModal.bedId, {
+        uhid: directAdmitModal.uhid,
+        patientName: directAdmitModal.patientName,
+        doctorName: currentDoctor?.name || 'Duty Medical Officer',
+        diagnosis: directAdmitModal.diagnosis.trim() || 'Inpatient Observation'
+      });
+
+      if (directAdmitModal.markCompleted && directAdmitModal.appointmentId && directAdmitModal.appointmentStatus !== 'Completed') {
+        await api.updateAppointmentStatus(directAdmitModal.appointmentId, 'Completed');
+      }
+
+      const admittedName = directAdmitModal.patientName;
+      const admittedBed = directAdmitModal.bedId;
+      setDirectAdmitModal(null);
+      showToast(`${admittedName} admitted directly to Bed ${admittedBed}.`, 'success', 'IPD Admission Confirmed');
+      loadAllData();
+    } catch (err) {
+      setDirectAdmitModal(prev => (prev ? { ...prev, submitting: false } : prev));
+      showToast(err.message || 'Failed to admit patient', 'danger', 'Admission Failed');
+    }
+  };
+
   // Patient Registration
   const handleRegisterPatient = async (e) => {
     e.preventDefault();
@@ -323,15 +381,21 @@ export default function StaffERP({
       return showToast('Please select a valid registered patient', 'warning', 'Admission Error');
     }
 
-    await api.admitBed(admitBedId, {
-      uhid: pat.uhid,
-      patientName: pat.name,
-      doctorName: admitDoctorName || currentDoctor?.name || 'Duty Medical Officer',
-      diagnosis: admitDiagnosis || 'Inpatient Observation'
-    });
-    showToast(`Patient ${pat.name} admitted to Bed ${admitBedId}`, 'success', 'Patient Admitted');
-    setAdmitBedId('');
-    loadAllData();
+    try {
+      await api.admitBed(admitBedId, {
+        uhid: pat.uhid,
+        patientName: pat.name,
+        doctorName: admitDoctorName || currentDoctor?.name || 'Duty Medical Officer',
+        diagnosis: admitDiagnosis || 'Inpatient Observation'
+      });
+      showToast(`Patient ${pat.name} admitted to Bed ${admitBedId}`, 'success', 'Patient Admitted');
+      setAdmitBedId('');
+      setAdmitPatientUhid('');
+      setAdmitDiagnosis('');
+      loadAllData();
+    } catch (err) {
+      showToast(err.message || 'Could not admit patient to bed', 'danger', 'Admission Failed');
+    }
   };
 
   const handleDischargeBed = (bedId) => {
@@ -1089,11 +1153,13 @@ export default function StaffERP({
                         <th style={{ padding: '0.85rem 0.75rem', width: '95px', whiteSpace: 'nowrap' }}>Slot Time</th>
                         <th style={{ padding: '0.85rem 0.75rem', minWidth: '180px' }}>Chief Complaint</th>
                         <th style={{ padding: '0.85rem 1rem', width: '165px', minWidth: '165px', textAlign: 'center' }}>Current Status</th>
-                        <th style={{ padding: '0.85rem 1rem', minWidth: '410px', textAlign: 'right' }}>Doctor Chamber Actions</th>
+                        <th style={{ padding: '0.85rem 1rem', minWidth: isDoctorRole ? '475px' : '555px', textAlign: 'right' }}>Doctor Chamber Actions</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {displayedAppointments.map(a => (
+                      {displayedAppointments.map(a => {
+                        const admittedBed = beds.find(b => b.status === 'Occupied' && b.patientUhid === a.uhid);
+                        return (
                         <tr key={a.id} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
                           <td style={{ padding: '0.85rem 0.75rem', fontWeight: 800, color: 'var(--primary)', fontFamily: 'var(--font-mono)', fontSize: '1.05rem', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
                             {a.tokenNumber}
@@ -1165,7 +1231,7 @@ export default function StaffERP({
                               </span>
                             </div>
                           </td>
-                          <td style={{ padding: '0.85rem 1rem', minWidth: '410px', textAlign: 'right', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
+                          <td style={{ padding: '0.85rem 1rem', minWidth: isDoctorRole ? '475px' : '555px', textAlign: 'right', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
                             <div style={{
                               display: 'flex',
                               alignItems: 'center',
@@ -1418,6 +1484,77 @@ export default function StaffERP({
                                 <span>Rx Pad</span>
                               </button>
 
+                              {/* Slot 4b: Direct IPD Admit Action (92px x 32px) */}
+                              {admittedBed ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setActiveTab('ipd')}
+                                  className="btn btn-sm btn-secondary"
+                                  style={{
+                                    width: '92px',
+                                    minWidth: '92px',
+                                    maxWidth: '92px',
+                                    height: '32px',
+                                    minHeight: '32px',
+                                    maxHeight: '32px',
+                                    padding: '0 0.45rem',
+                                    fontSize: '0.74rem',
+                                    fontWeight: 700,
+                                    whiteSpace: 'nowrap',
+                                    borderColor: 'rgba(16, 185, 129, 0.45)',
+                                    backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                                    color: '#10b981',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    gap: '0.3rem',
+                                    boxSizing: 'border-box',
+                                    flexShrink: 0
+                                  }}
+                                  title={`Admitted in ${admittedBed.id} (${admittedBed.ward}) — View IPD Bed Matrix`}
+                                >
+                                  <BedIcon size={13} color="#10b981" />
+                                  <span>Admitted</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenDirectAdmit({
+                                    uhid: a.uhid,
+                                    patientName: a.patientName,
+                                    appointmentId: a.id,
+                                    appointmentStatus: a.status,
+                                    initialDiagnosis: a.chiefComplaint || ''
+                                  })}
+                                  className="btn btn-sm btn-secondary"
+                                  style={{
+                                    width: '92px',
+                                    minWidth: '92px',
+                                    maxWidth: '92px',
+                                    height: '32px',
+                                    minHeight: '32px',
+                                    maxHeight: '32px',
+                                    padding: '0 0.45rem',
+                                    fontSize: '0.78rem',
+                                    fontWeight: 700,
+                                    whiteSpace: 'nowrap',
+                                    borderColor: 'rgba(124, 58, 237, 0.45)',
+                                    backgroundColor: 'rgba(124, 58, 237, 0.08)',
+                                    color: '#7c3aed',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    gap: '0.3rem',
+                                    boxSizing: 'border-box',
+                                    flexShrink: 0
+                                  }}
+                                  title="Admit patient directly to an IPD bed"
+                                >
+                                  <BedIcon size={13} color="#7c3aed" />
+                                  <span>Admit</span>
+                                </button>
+                              )}
+
                               {/* Slot 5: Admin Delete Action (76px x 32px) */}
                               {!isDoctorRole && (
                                 <button
@@ -1451,7 +1588,8 @@ export default function StaffERP({
                             </div>
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -1502,6 +1640,8 @@ export default function StaffERP({
               {selectedPatientUhid && (() => {
                 const pat = patients.find(p => p.uhid === selectedPatientUhid) ||
                             doctorAppointments.find(a => a.uhid === selectedPatientUhid);
+                const linkedApt = doctorAppointments.find(a => a.uhid === selectedPatientUhid);
+                const admittedBed = beds.find(b => b.status === 'Occupied' && b.patientUhid === selectedPatientUhid);
                 return pat ? (
                   <div style={{
                     padding: '0.75rem',
@@ -1522,6 +1662,56 @@ export default function StaffERP({
                         Chief Complaint: <em>"{pat.chiefComplaint}"</em>
                       </div>
                     )}
+                    <div style={{ marginTop: '0.6rem' }}>
+                      {admittedBed ? (
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('ipd')}
+                          className="btn btn-sm btn-secondary"
+                          style={{
+                            width: '100%',
+                            fontSize: '0.75rem',
+                            fontWeight: 700,
+                            color: '#10b981',
+                            borderColor: 'rgba(16, 185, 129, 0.4)',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '0.35rem'
+                          }}
+                        >
+                          <BedIcon size={13} color="#10b981" />
+                          <span>Admitted in {admittedBed.id} ({admittedBed.ward})</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenDirectAdmit({
+                            uhid: pat.uhid,
+                            patientName: pat.patientName || pat.name,
+                            appointmentId: linkedApt?.id || null,
+                            appointmentStatus: linkedApt?.status || null,
+                            initialDiagnosis: diagnosis || complaint || pat.chiefComplaint || ''
+                          })}
+                          className="btn btn-sm btn-secondary"
+                          style={{
+                            width: '100%',
+                            fontSize: '0.76rem',
+                            fontWeight: 700,
+                            color: '#7c3aed',
+                            borderColor: 'rgba(124, 58, 237, 0.4)',
+                            backgroundColor: 'rgba(124, 58, 237, 0.08)',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '0.35rem'
+                          }}
+                        >
+                          <BedIcon size={13} color="#7c3aed" />
+                          <span>Admit Patient to IPD Bed</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ) : null;
               })()}
@@ -2777,6 +2967,153 @@ export default function StaffERP({
           </div>
         )}
       </main>
+
+      {/* Direct Doctor IPD Bed Admission Modal */}
+      {directAdmitModal && (() => {
+        const availableBeds = beds.filter(b => b.status === 'Available');
+        return (
+          <div className="modal-backdrop" style={{ zIndex: 1100 }}>
+            <div className="modal-dialog" style={{ maxWidth: '520px', width: '100%' }}>
+              <div className="modal-header">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                  <div style={{
+                    width: '34px',
+                    height: '34px',
+                    borderRadius: '8px',
+                    backgroundColor: 'rgba(124, 58, 237, 0.12)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}>
+                    <BedIcon size={18} color="#7c3aed" />
+                  </div>
+                  <div>
+                    <h3 style={{ fontSize: '1.1rem', fontWeight: 800, margin: 0 }}>Direct IPD Admission</h3>
+                    <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0 }}>
+                      Admit patient directly from Doctor Desk
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDirectAdmitModal(null)}
+                  className="btn btn-sm btn-secondary"
+                  aria-label="Close Direct Admission Modal"
+                >
+                  <XIcon size={16} />
+                </button>
+              </div>
+
+              <form onSubmit={handleConfirmDirectAdmit}>
+                <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  <div style={{
+                    padding: '0.85rem',
+                    borderRadius: 'var(--radius-md)',
+                    backgroundColor: 'var(--primary-subtle)',
+                    border: '1px solid var(--primary-light)',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '0.75rem',
+                    flexWrap: 'wrap'
+                  }}>
+                    <div>
+                      <div style={{ fontSize: '0.95rem', fontWeight: 800 }}>{directAdmitModal.patientName}</div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                        UHID: <strong style={{ color: 'var(--primary)' }}>{directAdmitModal.uhid}</strong>
+                      </div>
+                    </div>
+                    <span className="badge badge-primary">
+                      {currentDoctor?.name || 'Duty Medical Officer'}
+                    </span>
+                  </div>
+
+                  <div className="form-group" style={{ margin: 0 }}>
+                    <label className="form-label">
+                      Select Available IPD Bed ({availableBeds.length} Available)
+                    </label>
+                    {availableBeds.length === 0 ? (
+                      <div style={{
+                        padding: '0.75rem',
+                        borderRadius: 'var(--radius-md)',
+                        backgroundColor: 'rgba(244, 63, 94, 0.08)',
+                        border: '1px solid rgba(244, 63, 94, 0.3)',
+                        color: '#e11d48',
+                        fontSize: '0.82rem',
+                        fontWeight: 600
+                      }}>
+                        No beds are currently Available. Discharge a bed or check Housekeeping status in IPD Bed Matrix.
+                      </div>
+                    ) : (
+                      <select
+                        value={directAdmitModal.bedId}
+                        onChange={(e) => setDirectAdmitModal(prev => ({ ...prev, bedId: e.target.value }))}
+                        className="form-control"
+                        required
+                      >
+                        {availableBeds.map(b => (
+                          <option key={b.id} value={b.id}>
+                            {b.id} — {b.ward} ({b.floor}) • ₹{b.rate}/day
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+
+                  <div className="form-group" style={{ margin: 0 }}>
+                    <label className="form-label">Admission Diagnosis / Clinical Reason</label>
+                    <input
+                      type="text"
+                      value={directAdmitModal.diagnosis}
+                      onChange={(e) => setDirectAdmitModal(prev => ({ ...prev, diagnosis: e.target.value }))}
+                      placeholder="e.g. Inpatient observation, IV stabilization"
+                      className="form-control"
+                      required
+                    />
+                  </div>
+
+                  {directAdmitModal.appointmentId && directAdmitModal.appointmentStatus !== 'Completed' && (
+                    <label style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.5rem',
+                      fontSize: '0.82rem',
+                      fontWeight: 600,
+                      color: 'var(--text-main)',
+                      cursor: 'pointer'
+                    }}>
+                      <input
+                        type="checkbox"
+                        checked={directAdmitModal.markCompleted}
+                        onChange={(e) => setDirectAdmitModal(prev => ({ ...prev, markCompleted: e.target.checked }))}
+                      />
+                      <span>Mark OPD consultation as Completed after IPD admission</span>
+                    </label>
+                  )}
+                </div>
+
+                <div className="modal-footer">
+                  <button
+                    type="button"
+                    onClick={() => setDirectAdmitModal(null)}
+                    className="btn btn-secondary btn-sm"
+                    disabled={directAdmitModal.submitting}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn btn-primary btn-sm"
+                    disabled={directAdmitModal.submitting || availableBeds.length === 0}
+                  >
+                    {directAdmitModal.submitting ? 'Admitting...' : 'Confirm IPD Admission'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Attractive Themed Confirmation Modal */}
       <ConfirmModal
