@@ -198,17 +198,17 @@ export default function StaffERP({
     width: widthPx,
     minWidth: widthPx,
     maxWidth: widthPx,
-    height: '28px',
-    minHeight: '28px',
-    maxHeight: '28px',
-    padding: '0 0.35rem',
-    fontSize: '0.72rem',
+    height: '27px',
+    minHeight: '27px',
+    maxHeight: '27px',
+    padding: '0 0.28rem',
+    fontSize: '0.69rem',
     fontWeight: 700,
     whiteSpace: 'nowrap',
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: '0.25rem',
+    gap: '0.2rem',
     boxSizing: 'border-box',
     flexShrink: 0,
     ...extra
@@ -1166,12 +1166,12 @@ export default function StaffERP({
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
                     <thead>
                       <tr style={{ background: 'var(--bg-muted)', textAlign: 'left' }}>
-                        <th style={{ padding: '0.7rem 0.45rem', width: '56px' }}>Token</th>
-                        <th style={{ padding: '0.7rem 0.45rem', minWidth: '155px' }}>Patient Name & UHID</th>
-                        <th style={{ padding: '0.7rem 0.45rem', width: '72px', whiteSpace: 'nowrap' }}>Slot Time</th>
-                        <th style={{ padding: '0.7rem 0.45rem', minWidth: '125px', maxWidth: '175px' }}>Chief Complaint</th>
-                        <th style={{ padding: '0.7rem 0.45rem', width: '126px', minWidth: '126px', textAlign: 'center' }}>Current Status</th>
-                        <th style={{ padding: '0.7rem 0.5rem', textAlign: 'right', whiteSpace: 'nowrap' }}>Doctor Chamber Actions</th>
+                        <th style={{ padding: '0.65rem 0.35rem', width: '50px' }}>Token</th>
+                        <th style={{ padding: '0.65rem 0.35rem', minWidth: '120px' }}>Patient &amp; UHID</th>
+                        <th style={{ padding: '0.65rem 0.35rem', width: '64px', whiteSpace: 'nowrap' }}>Slot</th>
+                        <th style={{ padding: '0.65rem 0.35rem', minWidth: '100px', maxWidth: '140px' }}>Chief Complaint</th>
+                        <th style={{ padding: '0.65rem 0.35rem', width: '112px', minWidth: '112px', textAlign: 'center' }}>Status</th>
+                        <th style={{ padding: '0.65rem 0.35rem', textAlign: 'right', whiteSpace: 'nowrap' }}>Doctor Chamber Actions</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1179,46 +1179,45 @@ export default function StaffERP({
                         const admittedBed = beds.find(b => b.status === 'Occupied' && b.patientUhid === a.uhid);
                         return (
                         <tr key={a.id} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-                          <td style={{ padding: '0.75rem 0.45rem', fontWeight: 800, color: 'var(--primary)', fontFamily: 'var(--font-mono)', fontSize: '0.98rem', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
+                          <td style={{ padding: '0.65rem 0.35rem', fontWeight: 800, color: 'var(--primary)', fontFamily: 'var(--font-mono)', fontSize: '0.9rem', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
                             {a.tokenNumber}
                           </td>
-                          <td style={{ padding: '0.75rem 0.45rem', verticalAlign: 'middle' }}>
-                            <strong style={{ fontSize: '0.9rem' }}>{a.patientName}</strong>
-                            <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem', marginTop: '0.15rem', display: 'flex', alignItems: 'center', gap: '0.3rem', whiteSpace: 'nowrap' }}>
-                              <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--primary)', fontWeight: 600 }}>{a.uhid}</span>
-                              <span>•</span>
-                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.15rem' }}>
-                                <PhoneIcon size={10} color="var(--text-muted)" />
+                          <td style={{ padding: '0.65rem 0.35rem', verticalAlign: 'middle' }}>
+                            <strong style={{ fontSize: '0.84rem', display: 'block', lineHeight: 1.2 }}>{a.patientName}</strong>
+                            <div style={{ color: 'var(--text-muted)', fontSize: '0.68rem', marginTop: '0.15rem', lineHeight: 1.25 }}>
+                              <div style={{ fontFamily: 'var(--font-mono)', color: 'var(--primary)', fontWeight: 600 }}>{a.uhid}</div>
+                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.15rem', whiteSpace: 'nowrap' }}>
+                                <PhoneIcon size={9} color="var(--text-muted)" />
                                 <span>{a.patientPhone}</span>
-                              </span>
+                              </div>
                             </div>
                           </td>
-                          <td style={{ padding: '0.75rem 0.45rem', fontWeight: 700, fontSize: '0.8rem', color: 'var(--text-main)', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
+                          <td style={{ padding: '0.65rem 0.35rem', fontWeight: 700, fontSize: '0.75rem', color: 'var(--text-main)', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
                             {a.timeSlot}
                           </td>
-                          <td style={{ padding: '0.75rem 0.45rem', color: 'var(--text-muted)', fontSize: '0.78rem', maxWidth: '175px', verticalAlign: 'middle' }}>
+                          <td style={{ padding: '0.65rem 0.35rem', color: 'var(--text-muted)', fontSize: '0.73rem', maxWidth: '140px', verticalAlign: 'middle', lineHeight: 1.3 }}>
                             {a.chiefComplaint || 'General checkup'}
                           </td>
-                          <td style={{ padding: '0.75rem 0.45rem', width: '126px', minWidth: '126px', textAlign: 'center', verticalAlign: 'middle' }}>
+                          <td style={{ padding: '0.65rem 0.35rem', width: '112px', minWidth: '112px', textAlign: 'center', verticalAlign: 'middle' }}>
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                               <span
                                 style={{
                                   display: 'inline-flex',
                                   alignItems: 'center',
                                   justifyContent: 'center',
-                                  gap: '0.3rem',
-                                  width: '120px',
-                                  minWidth: '120px',
-                                  maxWidth: '120px',
-                                  height: '28px',
-                                  minHeight: '28px',
-                                  maxHeight: '28px',
-                                  padding: '0 0.4rem',
+                                  gap: '0.22rem',
+                                  width: '108px',
+                                  minWidth: '108px',
+                                  maxWidth: '108px',
+                                  height: '26px',
+                                  minHeight: '26px',
+                                  maxHeight: '26px',
+                                  padding: '0 0.3rem',
                                   borderRadius: '9999px',
-                                  fontSize: '0.68rem',
+                                  fontSize: '0.62rem',
                                   fontWeight: 700,
                                   textTransform: 'uppercase',
-                                  letterSpacing: '0.02em',
+                                  letterSpacing: '0.01em',
                                   whiteSpace: 'nowrap',
                                   boxSizing: 'border-box',
                                   ...(a.status === 'In Consultation' ? {
@@ -1241,20 +1240,20 @@ export default function StaffERP({
                                   })
                                 }}
                               >
-                                {a.status === 'In Consultation' && <ActivityIcon size={12} color="#10b981" />}
-                                {a.status === 'Calling Next' && <BellIcon size={12} color="#f59e0b" />}
-                                {a.status === 'Waiting' && <ClockIcon size={12} color="#38bdf8" />}
-                                {a.status === 'Completed' && <CheckCircleIcon size={12} color="#94a3b8" />}
+                                {a.status === 'In Consultation' && <ActivityIcon size={11} color="#10b981" />}
+                                {a.status === 'Calling Next' && <BellIcon size={11} color="#f59e0b" />}
+                                {a.status === 'Waiting' && <ClockIcon size={11} color="#38bdf8" />}
+                                {a.status === 'Completed' && <CheckCircleIcon size={11} color="#94a3b8" />}
                                 <span>{a.status}</span>
                               </span>
                             </div>
                           </td>
-                          <td style={{ padding: '0.75rem 0.5rem', textAlign: 'right', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
+                          <td style={{ padding: '0.65rem 0.35rem', textAlign: 'right', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
                             <div style={{
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'flex-end',
-                              gap: '0.25rem',
+                              gap: '0.2rem',
                               whiteSpace: 'nowrap',
                               flexWrap: 'nowrap'
                             }}>
@@ -1264,10 +1263,10 @@ export default function StaffERP({
                                   type="button"
                                   onClick={() => handleUpdateAptStatus(a.id, 'Calling Next')}
                                   className="btn btn-sm btn-secondary"
-                                  style={actionBtnStyle('76px', { color: '#d97706', borderColor: 'rgba(217, 119, 6, 0.35)' })}
+                                  style={actionBtnStyle('68px', { color: '#d97706', borderColor: 'rgba(217, 119, 6, 0.35)' })}
                                   title="Recall patient into chamber"
                                 >
-                                  <BellIcon size={12} color="#d97706" />
+                                  <BellIcon size={11} color="#d97706" />
                                   <span>Recall</span>
                                 </button>
                               ) : a.status === 'Calling Next' ? (
@@ -1275,23 +1274,23 @@ export default function StaffERP({
                                   type="button"
                                   onClick={() => handleUpdateAptStatus(a.id, 'Calling Next')}
                                   className="btn btn-sm btn-secondary"
-                                  style={actionBtnStyle('76px', { color: '#d97706', borderColor: 'rgba(217, 119, 6, 0.35)' })}
+                                  style={actionBtnStyle('68px', { color: '#d97706', borderColor: 'rgba(217, 119, 6, 0.35)' })}
                                   title="Ring chime & call again"
                                 >
-                                  <BellIcon size={12} color="#d97706" />
+                                  <BellIcon size={11} color="#d97706" />
                                   <span>Call Again</span>
                                 </button>
                               ) : a.status === 'Completed' ? (
-                                <div style={{ width: '76px', minWidth: '76px', maxWidth: '76px', height: '28px', flexShrink: 0 }} />
+                                <div style={{ width: '68px', minWidth: '68px', maxWidth: '68px', height: '27px', flexShrink: 0 }} />
                               ) : (
                                 <button
                                   type="button"
                                   onClick={() => handleUpdateAptStatus(a.id, 'Calling Next')}
                                   className="btn btn-sm btn-secondary"
-                                  style={actionBtnStyle('76px', { color: '#d97706', borderColor: 'rgba(217, 119, 6, 0.35)' })}
+                                  style={actionBtnStyle('68px', { color: '#d97706', borderColor: 'rgba(217, 119, 6, 0.35)' })}
                                   title="Call patient into chamber"
                                 >
-                                  <BellIcon size={12} color="#d97706" />
+                                  <BellIcon size={11} color="#d97706" />
                                   <span>Call Next</span>
                                 </button>
                               )}
@@ -1299,35 +1298,35 @@ export default function StaffERP({
                               {/* Slot 2: Consultation Action / State */}
                               {a.status === 'In Consultation' ? (
                                 <span
-                                  style={actionBtnStyle('92px', {
+                                  style={actionBtnStyle('84px', {
                                     color: '#10b981',
                                     backgroundColor: 'rgba(16, 185, 129, 0.12)',
                                     border: '1px solid rgba(16, 185, 129, 0.35)',
                                     borderRadius: 'var(--radius-md)'
                                   })}
                                 >
-                                  <ActivityIcon size={12} color="#10b981" />
+                                  <ActivityIcon size={11} color="#10b981" />
                                   <span>In Chamber</span>
                                 </span>
                               ) : a.status === 'Completed' ? (
-                                <div style={{ width: '92px', minWidth: '92px', maxWidth: '92px', height: '28px', flexShrink: 0 }} />
+                                <div style={{ width: '84px', minWidth: '84px', maxWidth: '84px', height: '27px', flexShrink: 0 }} />
                               ) : (
                                 <button
                                   type="button"
                                   onClick={() => handleUpdateAptStatus(a.id, 'In Consultation')}
                                   className="btn btn-sm btn-primary"
-                                  style={actionBtnStyle('92px')}
+                                  style={actionBtnStyle('84px')}
                                   title="Start patient consultation"
                                 >
-                                  <StethoscopeIcon size={12} color="#ffffff" />
+                                  <StethoscopeIcon size={11} color="#ffffff" />
                                   <span>Start Consult</span>
                                 </button>
                               )}
 
                               {/* Slot 3: Done Action */}
                               {a.status === 'Completed' ? (
-                                <span style={actionBtnStyle('58px', { color: 'var(--emerald)' })}>
-                                  <CheckCircleIcon size={12} color="var(--emerald)" />
+                                <span style={actionBtnStyle('54px', { color: 'var(--emerald)' })}>
+                                  <CheckCircleIcon size={11} color="var(--emerald)" />
                                   <span>Done</span>
                                 </span>
                               ) : (
@@ -1335,10 +1334,10 @@ export default function StaffERP({
                                   type="button"
                                   onClick={() => handleUpdateAptStatus(a.id, 'Completed')}
                                   className="btn btn-sm btn-secondary"
-                                  style={actionBtnStyle('58px', { color: 'var(--emerald)', borderColor: 'rgba(16, 185, 129, 0.35)' })}
+                                  style={actionBtnStyle('54px', { color: 'var(--emerald)', borderColor: 'rgba(16, 185, 129, 0.35)' })}
                                   title="Mark consultation completed"
                                 >
-                                  <CheckCircleIcon size={12} color="var(--emerald)" />
+                                  <CheckCircleIcon size={11} color="var(--emerald)" />
                                   <span>Done</span>
                                 </button>
                               )}
@@ -1348,10 +1347,10 @@ export default function StaffERP({
                                 type="button"
                                 onClick={() => handleOpenRxForPatient(a)}
                                 className="btn btn-sm btn-secondary"
-                                style={actionBtnStyle('64px', { borderColor: 'var(--primary)', color: 'var(--primary)' })}
+                                style={actionBtnStyle('58px', { borderColor: 'var(--primary)', color: 'var(--primary)' })}
                                 title="Write digital prescription for this patient"
                               >
-                                <RecordsIcon size={12} color="var(--primary)" />
+                                <RecordsIcon size={11} color="var(--primary)" />
                                 <span>Rx Pad</span>
                               </button>
 
@@ -1361,14 +1360,14 @@ export default function StaffERP({
                                   type="button"
                                   onClick={() => setActiveTab('ipd')}
                                   className="btn btn-sm btn-secondary"
-                                  style={actionBtnStyle('72px', {
+                                  style={actionBtnStyle('66px', {
                                     borderColor: 'rgba(16, 185, 129, 0.45)',
                                     backgroundColor: 'rgba(16, 185, 129, 0.1)',
                                     color: '#10b981'
                                   })}
                                   title={`Admitted in ${admittedBed.id} (${admittedBed.ward}) — View IPD Bed Matrix`}
                                 >
-                                  <BedIcon size={12} color="#10b981" />
+                                  <BedIcon size={11} color="#10b981" />
                                   <span>Admitted</span>
                                 </button>
                               ) : (
@@ -1382,14 +1381,14 @@ export default function StaffERP({
                                     initialDiagnosis: a.chiefComplaint || ''
                                   })}
                                   className="btn btn-sm btn-secondary"
-                                  style={actionBtnStyle('72px', {
+                                  style={actionBtnStyle('66px', {
                                     borderColor: 'rgba(124, 58, 237, 0.45)',
                                     backgroundColor: 'rgba(124, 58, 237, 0.08)',
                                     color: '#7c3aed'
                                   })}
                                   title="Admit patient directly to an IPD bed"
                                 >
-                                  <BedIcon size={12} color="#7c3aed" />
+                                  <BedIcon size={11} color="#7c3aed" />
                                   <span>Admit</span>
                                 </button>
                               )}
@@ -1400,10 +1399,10 @@ export default function StaffERP({
                                   type="button"
                                   onClick={() => handleDeleteAppointment(a.id)}
                                   className="btn btn-sm btn-danger"
-                                  style={actionBtnStyle('64px')}
+                                  style={actionBtnStyle('58px')}
                                   title="Admin cancel & delete appointment case"
                                 >
-                                  <TrashIcon size={12} color="#ffffff" />
+                                  <TrashIcon size={11} color="#ffffff" />
                                   <span>Delete</span>
                                 </button>
                               )}
