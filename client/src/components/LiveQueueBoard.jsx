@@ -1,38 +1,46 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { api } from '../services/api';
-import { BellIcon, StethoscopeIcon, ActivityIcon, ClockIcon, CheckCircleIcon } from './Icons';
+import { BellIcon, StethoscopeIcon, ActivityIcon, ClockIcon, CheckCircleIcon, SearchIcon, RefreshCwIcon, UsersIcon } from './Icons';
 
 export default function LiveQueueBoard({ doctors = [], appointments: initialAppointments = [] }) {
   const [appointments, setAppointments] = useState(initialAppointments || []);
   const [lastAnnouncement, setLastAnnouncement] = useState('Welcome to PulseAura OPD. Please watch the board for your token.');
   const [filterStatus, setFilterStatus] = useState('ALL');
+  const [viewMode, setViewMode] = useState('chambers'); // 'chambers' | 'all'
+  const [tokenSearch, setTokenSearch] = useState('');
+  const [queueStatusFilter, setQueueStatusFilter] = useState('ALL');
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
-  // Real-time synchronization: Poll backend every 8 seconds while tab is visible
-  useEffect(() => {
-    const fetchLatestQueue = async () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      try {
-        const latest = await api.getAppointments();
-        setAppointments(latest || []);
+  const fetchLatestQueue = useCallback(async (force = false) => {
+    if (!force && typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    setIsRefreshing(true);
+    try {
+      const latest = await api.getAppointments();
+      setAppointments(latest || []);
 
-        // Check if there is an active 'Calling Next' patient and announce
-        const calling = (latest || []).find(a => a.status === 'Calling Next');
-        if (calling) {
-          setLastAnnouncement(`Now Calling Token ${calling.tokenNumber} (${calling.patientName}) to ${calling.opdRoom} with ${calling.doctorName}`);
-        } else {
-          const inConsult = (latest || []).find(a => a.status === 'In Consultation');
-          if (inConsult) {
-            setLastAnnouncement(`Current Consultation: Token ${inConsult.tokenNumber} inside ${inConsult.opdRoom} (${inConsult.doctorName})`);
-          }
+      // Check if there is an active 'Calling Next' patient and announce
+      const calling = (latest || []).find(a => a.status === 'Calling Next');
+      if (calling) {
+        setLastAnnouncement(`Now Calling Token ${calling.tokenNumber} (${calling.patientName}) to ${calling.opdRoom} with ${calling.doctorName}`);
+      } else {
+        const inConsult = (latest || []).find(a => a.status === 'In Consultation');
+        if (inConsult) {
+          setLastAnnouncement(`Current Consultation: Token ${inConsult.tokenNumber} inside ${inConsult.opdRoom} (${inConsult.doctorName})`);
         }
-      } catch (err) {
-        console.warn('Queue poll warning', err);
       }
-    };
-
-    const interval = setInterval(fetchLatestQueue, 8000);
-    return () => clearInterval(interval);
+    } catch (err) {
+      console.warn('Queue poll warning', err);
+    } finally {
+      setIsRefreshing(false);
+    }
   }, []);
+
+  // Real-time synchronization: Fetch immediately on mount and poll every 8 seconds while tab is visible
+  useEffect(() => {
+    fetchLatestQueue(true);
+    const interval = setInterval(() => fetchLatestQueue(false), 8000);
+    return () => clearInterval(interval);
+  }, [fetchLatestQueue]);
 
   // Compute live status per doctor
   const doctorStatuses = (doctors || []).map(doc => {
@@ -130,27 +138,44 @@ export default function LiveQueueBoard({ doctors = [], appointments: initialAppo
             {/* Filter Tabs */}
             <div className="flex items-center gap-2" style={{ flexWrap: 'wrap' }}>
               <button
-                onClick={() => setFilterStatus('ALL')}
-                className={`btn btn-sm ${filterStatus === 'ALL' ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => { setViewMode('chambers'); setFilterStatus('ALL'); }}
+                className={`btn btn-sm ${viewMode === 'chambers' && filterStatus === 'ALL' ? 'btn-primary' : 'btn-secondary'}`}
                 style={{ fontSize: '0.75rem', padding: '0.35rem 0.65rem' }}
               >
                 All Chambers
               </button>
               <button
-                onClick={() => setFilterStatus('CALLING')}
-                className={`btn btn-sm ${filterStatus === 'CALLING' ? 'btn-primary' : 'btn-secondary'}`}
-                style={{ fontSize: '0.75rem', padding: '0.35rem 0.65rem', borderColor: '#f59e0b', color: filterStatus === 'CALLING' ? '#ffffff' : '#f59e0b', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                onClick={() => { setViewMode('chambers'); setFilterStatus('CALLING'); }}
+                className={`btn btn-sm ${viewMode === 'chambers' && filterStatus === 'CALLING' ? 'btn-primary' : 'btn-secondary'}`}
+                style={{ fontSize: '0.75rem', padding: '0.35rem 0.65rem', borderColor: '#f59e0b', color: viewMode === 'chambers' && filterStatus === 'CALLING' ? '#ffffff' : '#f59e0b', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
               >
                 <BellIcon size={13} color="currentColor" />
                 <span>Calling Now</span>
               </button>
               <button
-                onClick={() => setFilterStatus('CONSULTING')}
-                className={`btn btn-sm ${filterStatus === 'CONSULTING' ? 'btn-primary' : 'btn-secondary'}`}
-                style={{ fontSize: '0.75rem', padding: '0.35rem 0.65rem', borderColor: '#10b981', color: filterStatus === 'CONSULTING' ? '#ffffff' : '#10b981', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                onClick={() => { setViewMode('chambers'); setFilterStatus('CONSULTING'); }}
+                className={`btn btn-sm ${viewMode === 'chambers' && filterStatus === 'CONSULTING' ? 'btn-primary' : 'btn-secondary'}`}
+                style={{ fontSize: '0.75rem', padding: '0.35rem 0.65rem', borderColor: '#10b981', color: viewMode === 'chambers' && filterStatus === 'CONSULTING' ? '#ffffff' : '#10b981', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
               >
                 <StethoscopeIcon size={13} color="currentColor" />
                 <span>In Consultation</span>
+              </button>
+              <button
+                onClick={() => setViewMode('all')}
+                className={`btn btn-sm ${viewMode === 'all' ? 'btn-primary' : 'btn-secondary'}`}
+                style={{ fontSize: '0.75rem', padding: '0.35rem 0.75rem', borderColor: '#38bdf8', color: viewMode === 'all' ? '#ffffff' : '#38bdf8', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+              >
+                <UsersIcon size={13} color="currentColor" />
+                <span>Full Token Queue ({appointments.length})</span>
+              </button>
+              <button
+                onClick={() => fetchLatestQueue(true)}
+                className="btn btn-sm btn-secondary"
+                title="Refresh live token queue"
+                style={{ fontSize: '0.75rem', padding: '0.35rem 0.65rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+              >
+                <RefreshCwIcon size={13} color="currentColor" />
+                <span>{isRefreshing ? 'Syncing...' : 'Refresh'}</span>
               </button>
             </div>
           </div>
@@ -173,8 +198,148 @@ export default function LiveQueueBoard({ doctors = [], appointments: initialAppo
             <span style={{ color: '#f8fafc' }}>{lastAnnouncement}</span>
           </div>
 
-          {/* Multi-Doctor Chamber Status Grid */}
-          <div className="live-queue-doctor-grid">
+          {viewMode === 'all' ? (
+            (() => {
+              const parseTokenNum = (tok) => {
+                const m = String(tok || '').match(/(\d+)/);
+                return m ? parseInt(m[1], 10) : 0;
+              };
+              const q = tokenSearch.trim().toLowerCase();
+              const sortedAll = [...appointments].sort((a, b) => parseTokenNum(b.tokenNumber) - parseTokenNum(a.tokenNumber));
+              const filteredTokens = sortedAll.filter((appt) => {
+                if (queueStatusFilter !== 'ALL' && appt.status !== queueStatusFilter) return false;
+                if (!q) return true;
+                return (
+                  (appt.tokenNumber || '').toLowerCase().includes(q) ||
+                  (appt.patientName || '').toLowerCase().includes(q) ||
+                  (appt.uhid || '').toLowerCase().includes(q) ||
+                  (appt.doctorName || '').toLowerCase().includes(q) ||
+                  (appt.department || '').toLowerCase().includes(q)
+                );
+              });
+
+              const countByStatus = (st) => appointments.filter(a => a.status === st).length;
+
+              const statusBadgeStyle = (status) => {
+                if (status === 'Calling Next') return { bg: 'rgba(245, 158, 11, 0.2)', color: '#fbbf24', border: 'rgba(245, 158, 11, 0.45)' };
+                if (status === 'In Consultation') return { bg: 'rgba(16, 185, 129, 0.2)', color: '#34d399', border: 'rgba(16, 185, 129, 0.45)' };
+                if (status === 'Completed') return { bg: 'rgba(148, 163, 184, 0.16)', color: '#cbd5e1', border: 'rgba(148, 163, 184, 0.3)' };
+                return { bg: 'rgba(56, 189, 248, 0.16)', color: '#38bdf8', border: 'rgba(56, 189, 248, 0.35)' };
+              };
+
+              return (
+                <div style={{
+                  background: 'rgba(255, 255, 255, 0.04)',
+                  border: '1px solid rgba(255, 255, 255, 0.12)',
+                  borderRadius: 'var(--radius-md)',
+                  padding: '1.25rem'
+                }}>
+                  <div className="flex items-center justify-between gap-3" style={{ flexWrap: 'wrap', marginBottom: '1rem' }}>
+                    <div style={{ position: 'relative', flex: '1 1 260px', maxWidth: '420px' }}>
+                      <span style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', display: 'inline-flex', pointerEvents: 'none' }}>
+                        <SearchIcon size={15} color="currentColor" />
+                      </span>
+                      <input
+                        type="text"
+                        value={tokenSearch}
+                        onChange={(e) => setTokenSearch(e.target.value)}
+                        placeholder="Search token (TK-17), patient name, UHID, or doctor..."
+                        style={{
+                          width: '100%',
+                          padding: '0.5rem 0.75rem 0.5rem 2.25rem',
+                          borderRadius: 'var(--radius-sm)',
+                          background: 'rgba(15, 23, 42, 0.75)',
+                          border: '1px solid rgba(255, 255, 255, 0.16)',
+                          color: '#ffffff',
+                          fontSize: '0.85rem',
+                          outline: 'none'
+                        }}
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-2" style={{ flexWrap: 'wrap' }}>
+                      {[
+                        { key: 'ALL', label: `All (${appointments.length})` },
+                        { key: 'Waiting', label: `Waiting (${countByStatus('Waiting')})` },
+                        { key: 'Calling Next', label: `Calling (${countByStatus('Calling Next')})` },
+                        { key: 'In Consultation', label: `In Consult (${countByStatus('In Consultation')})` },
+                        { key: 'Completed', label: `Done (${countByStatus('Completed')})` }
+                      ].map(tab => (
+                        <button
+                          key={tab.key}
+                          onClick={() => setQueueStatusFilter(tab.key)}
+                          className={`btn btn-sm ${queueStatusFilter === tab.key ? 'btn-primary' : 'btn-secondary'}`}
+                          style={{ fontSize: '0.74rem', padding: '0.3rem 0.6rem' }}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {filteredTokens.length === 0 ? (
+                    <div style={{ textAlign: 'center', padding: '2rem 1rem', color: '#94a3b8', fontSize: '0.9rem' }}>
+                      No tokens matched {tokenSearch ? `"${tokenSearch}"` : 'this filter'}.
+                    </div>
+                  ) : (
+                    <div style={{ overflowX: 'auto' }}>
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem', color: '#e2e8f0' }}>
+                        <thead>
+                          <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.12)', textAlign: 'left', color: '#94a3b8', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                            <th style={{ padding: '0.65rem 0.75rem' }}>Token</th>
+                            <th style={{ padding: '0.65rem 0.75rem' }}>Patient</th>
+                            <th style={{ padding: '0.65rem 0.75rem' }}>Doctor & Chamber</th>
+                            <th style={{ padding: '0.65rem 0.75rem' }}>Slot</th>
+                            <th style={{ padding: '0.65rem 0.75rem' }}>Status</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filteredTokens.map((appt) => {
+                            const st = statusBadgeStyle(appt.status);
+                            return (
+                              <tr key={appt.id || appt.tokenNumber} style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+                                <td style={{ padding: '0.7rem 0.75rem', fontWeight: 800, color: '#38bdf8', whiteSpace: 'nowrap' }}>
+                                  {appt.tokenNumber}
+                                </td>
+                                <td style={{ padding: '0.7rem 0.75rem' }}>
+                                  <div style={{ fontWeight: 700, color: '#ffffff' }}>{appt.patientName}</div>
+                                  <div style={{ fontSize: '0.74rem', color: '#94a3b8' }}>{appt.uhid || 'Walk-In'}</div>
+                                </td>
+                                <td style={{ padding: '0.7rem 0.75rem' }}>
+                                  <div style={{ fontWeight: 600 }}>{appt.doctorName}</div>
+                                  <div style={{ fontSize: '0.74rem', color: '#94a3b8' }}>{appt.department} • {appt.opdRoom}</div>
+                                </td>
+                                <td style={{ padding: '0.7rem 0.75rem', whiteSpace: 'nowrap', color: '#cbd5e1' }}>
+                                  <div>{appt.timeSlot || '—'}</div>
+                                  <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>{appt.date || ''}</div>
+                                </td>
+                                <td style={{ padding: '0.7rem 0.75rem', whiteSpace: 'nowrap' }}>
+                                  <span style={{
+                                    display: 'inline-block',
+                                    padding: '0.2rem 0.55rem',
+                                    borderRadius: '999px',
+                                    fontSize: '0.72rem',
+                                    fontWeight: 700,
+                                    background: st.bg,
+                                    color: st.color,
+                                    border: `1px solid ${st.border}`
+                                  }}>
+                                    {appt.status}
+                                  </span>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              );
+            })()
+          ) : (
+            /* Multi-Doctor Chamber Status Grid */
+            <div className="live-queue-doctor-grid">
             {filteredDoctors.map(({ doctor, currentAction, activeToken, activePatient, statusClass, waitingCount, completedCount, nextWaiting }) => {
               // Color themes for different doctor states
               const isCalling = statusClass === 'calling';
@@ -297,7 +462,8 @@ export default function LiveQueueBoard({ doctors = [], appointments: initialAppo
                 </div>
               );
             })}
-          </div>
+            </div>
+          )}
         </div>
       </div>
     </section>
