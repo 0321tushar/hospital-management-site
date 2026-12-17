@@ -24,15 +24,40 @@ import invoiceRoutes from './routes/invoiceRoutes.js';
 import staffRoutes from './routes/staffRoutes.js';
 
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
+import { createRateLimiter } from './middleware/rateLimiter.js';
 
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+// Trust Vercel / reverse-proxy headers for accurate client IP rate limiting
+app.set('trust proxy', 1);
+
 // Global Middleware
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
+
+const generalApiLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 180,
+  keyPrefix: 'api',
+  message: 'Too many requests from this IP. Please wait a minute and retry.'
+});
+
+const authLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  keyPrefix: 'auth',
+  message: 'Too many login attempts. Please wait 15 minutes before retrying.'
+});
+
+const bookingLimiter = createRateLimiter({
+  windowMs: 5 * 60 * 1000,
+  max: 20,
+  keyPrefix: 'book',
+  message: 'Too many appointment bookings from this IP. Please wait a few minutes.'
+});
 
 let seedPromise = null;
 let seedingComplete = false;
@@ -44,6 +69,13 @@ const autoSeedIfEmpty = async () => {
 
   seedPromise = (async () => {
     try {
+      // Fast-path: skip 7 collection counts on every cold start when DB already has doctors
+      const existingDoctors = await Doctor.estimatedDocumentCount();
+      if (existingDoctors > 0) {
+        seedingComplete = true;
+        return;
+      }
+
       const seedCollection = async (Model, docs, label) => {
         if (!docs || (Array.isArray(docs) && docs.length === 0)) return;
         try {
@@ -101,7 +133,11 @@ app.use(async (req, res, next) => {
   next();
 });
 
-// Mount Modular API Routes
+// Rate Limiting & Modular API Routes
+app.use('/api', generalApiLimiter);
+app.post('/api/staff-auth', authLimiter);
+app.post('/api/appointments', bookingLimiter);
+
 app.use('/api', hospitalRoutes); // /api/health, /api/hospital
 app.use('/api/doctors', doctorRoutes);
 app.use('/api/patients', patientRoutes);

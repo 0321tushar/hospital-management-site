@@ -28,12 +28,19 @@ export const connectDB = async () => {
     }
   }
 
+  const cachedPromise = globalThis.__hmsConnectPromise;
+  if (cachedPromise) {
+    return cachedPromise;
+  }
+
   const maskedUri = uri.replace(/\/\/([^:]+):([^@]+)@/, '//$1:****@');
 
   connectPromise = mongoose
     .connect(uri, {
-      serverSelectionTimeoutMS: 4500,
-      maxPoolSize: 5
+      serverSelectionTimeoutMS: 5000,
+      socketTimeoutMS: 45000,
+      maxPoolSize: 10,
+      minPoolSize: 1
     })
     .then((conn) => {
       console.log(`[MongoDB Connected]: ${conn.connection.host} / ${conn.connection.name}`);
@@ -48,8 +55,10 @@ export const connectDB = async () => {
     .finally(() => {
       if (mongoose.connection.readyState !== 1) {
         connectPromise = null;
+        globalThis.__hmsConnectPromise = null;
       }
     });
 
+  globalThis.__hmsConnectPromise = connectPromise;
   return connectPromise;
 };
