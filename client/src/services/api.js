@@ -238,9 +238,10 @@ export const api = {
   },
 
   // Appointments
-  async getAppointments() {
+  async getAppointments({ live = false } = {}) {
     try {
-      const res = await fetch(`${API_BASE}/appointments`);
+      const url = live ? `${API_BASE}/appointments?live=1` : `${API_BASE}/appointments`;
+      const res = await fetch(url);
       if (res.ok) return await res.json();
     } catch (e) {}
     return [

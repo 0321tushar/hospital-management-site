@@ -4,7 +4,12 @@ import { memoryStore, getIsMongoLive } from '../config/store.js';
 // Get appointments (optional filter by doctorId)
 export const getAppointments = async (req, res) => {
   try {
-    const { doctorId } = req.query;
+    const { doctorId, live } = req.query;
+    if (live === '1') {
+      res.setHeader('Cache-Control', 'public, s-maxage=5, stale-while-revalidate=10');
+    } else {
+      res.setHeader('Cache-Control', 'no-store');
+    }
     if (getIsMongoLive()) {
       const filter = doctorId && doctorId !== 'ALL' ? { doctorId } : {};
       const apts = await Appointment.find(filter).sort({ createdAt: -1 });

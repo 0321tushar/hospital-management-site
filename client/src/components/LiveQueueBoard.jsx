@@ -15,7 +15,7 @@ export default function LiveQueueBoard({ doctors = [], appointments: initialAppo
     if (!force && typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
     setIsRefreshing(true);
     try {
-      const latest = await api.getAppointments();
+      const latest = await api.getAppointments({ live: !force });
       setAppointments(latest || []);
 
       // Check if there is an active 'Calling Next' patient and announce
@@ -35,10 +35,10 @@ export default function LiveQueueBoard({ doctors = [], appointments: initialAppo
     }
   }, []);
 
-  // Real-time synchronization: Fetch immediately on mount and poll every 8 seconds while tab is visible
+  // Real-time synchronization: Fetch immediately on mount and poll every 15 seconds while tab is visible
   useEffect(() => {
     fetchLatestQueue(true);
-    const interval = setInterval(() => fetchLatestQueue(false), 8000);
+    const interval = setInterval(() => fetchLatestQueue(false), 15000);
     return () => clearInterval(interval);
   }, [fetchLatestQueue]);
 
