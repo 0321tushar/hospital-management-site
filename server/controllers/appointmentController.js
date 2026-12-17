@@ -1,5 +1,54 @@
 import { Appointment } from '../models/Appointment.js';
+import { Counter } from '../models/Counter.js';
 import { memoryStore, getIsMongoLive } from '../config/store.js';
+
+const COUNTER_ID = 'appointment_token';
+
+const extractMaxTokenNumber = (docs = []) => {
+  let max = 0;
+  for (const doc of docs) {
+    const match = String(doc?.tokenNumber || '').match(/(\d+)/);
+    if (match) {
+      const n = parseInt(match[1], 10);
+      if (n > max) max = n;
+    }
+  }
+  return max;
+};
+
+const getNextTokenSeq = async () => {
+  if (!getIsMongoLive()) {
+    return extractMaxTokenNumber(memoryStore.appointments || []) + 1;
+  }
+
+  // Fast-path atomic increment when counter already exists
+  const updated = await Counter.findByIdAndUpdate(
+    COUNTER_ID,
+    { $inc: { seq: 1 } },
+    { new: true }
+  );
+  if (updated) return updated.seq;
+
+  // First-time initialization: seed counter from current highest token without race conditions
+  const existing = await Appointment.find({}, { tokenNumber: 1 }).lean();
+  const baseSeq = Math.max(existing.length, extractMaxTokenNumber(existing));
+  try {
+    await Counter.updateOne(
+      { _id: COUNTER_ID },
+      { $setOnInsert: { seq: baseSeq } },
+      { upsert: true }
+    );
+  } catch (err) {
+    if (err?.code !== 11000) throw err;
+  }
+
+  const next = await Counter.findByIdAndUpdate(
+    COUNTER_ID,
+    { $inc: { seq: 1 } },
+    { new: true, upsert: true }
+  );
+  return next.seq;
+};
 
 // Get appointments (optional filter by doctorId)
 export const getAppointments = async (req, res) => {
@@ -33,9 +82,10 @@ export const bookAppointment = async (req, res) => {
       return res.status(400).json({ error: 'UHID, doctorId and timeSlot are required' });
     }
 
-    const count = getIsMongoLive() ? await Appointment.countDocuments() : (memoryStore.appointments?.length || 0);
-    const tokenNumber = `TK-${(count + 1).toString().padStart(2, '0')}`;
-    const id = `APT-${Math.floor(100 + Math.random() * 900)}`;
+    const seq = await getNextTokenSeq();
+    const tokenNumber = `TK-${seq.toString().padStart(2, '0')}`;
+    const randSuffix = Math.random().toString(36).slice(2, 5).toUpperCase();
+    const id = `APT-${seq.toString().padStart(4, '0')}-${randSuffix}`;
 
     const date = req.body.date || new Date().toISOString().split('T')[0];
     const newApt = { id, tokenNumber, date, ...req.body, status: 'Waiting' };

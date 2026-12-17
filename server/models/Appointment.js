@@ -20,4 +20,8 @@ const appointmentSchema = new mongoose.Schema({
   paymentStatus: { type: String, default: 'Paid', enum: ['Paid', 'Pending'] }
 }, { timestamps: true });
 
+appointmentSchema.index({ doctorId: 1, createdAt: -1 });
+appointmentSchema.index({ uhid: 1 });
+appointmentSchema.index({ tokenNumber: 1 });
+
 export const Appointment = mongoose.models.Appointment || mongoose.model('Appointment', appointmentSchema);
