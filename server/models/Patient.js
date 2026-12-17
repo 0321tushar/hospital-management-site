@@ -15,4 +15,7 @@ const patientSchema = new mongoose.Schema({
   registrationDate: { type: String, default: () => new Date().toISOString().split('T')[0] }
 }, { timestamps: true });
 
+patientSchema.index({ phone: 1 });
+patientSchema.index({ name: 1 });
+
 export const Patient = mongoose.models.Patient || mongoose.model('Patient', patientSchema);

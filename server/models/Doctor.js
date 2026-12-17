@@ -18,4 +18,6 @@ const doctorSchema = new mongoose.Schema({
   imageBg: { type: String, default: 'linear-gradient(135deg, #0284c7, #0369a1)' }
 }, { timestamps: true });
 
+doctorSchema.index({ departmentId: 1 });
+
 export const Doctor = mongoose.models.Doctor || mongoose.model('Doctor', doctorSchema);

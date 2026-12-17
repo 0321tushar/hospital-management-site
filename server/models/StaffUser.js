@@ -20,6 +20,9 @@ const staffUserSchema = new mongoose.Schema({
   status: { type: String, default: 'Active' }
 }, { timestamps: true });
 
+staffUserSchema.index({ role: 1 });
+staffUserSchema.index({ doctorId: 1 });
+
 // Pre-save hook: Hash staff PIN using bcrypt before saving to MongoDB
 staffUserSchema.pre('save', async function (next) {
   if (!this.isModified('pin')) return next();

@@ -25,4 +25,6 @@ const invoiceSchema = new mongoose.Schema({
   cashier: { type: String, default: 'Central Billing Desk' }
 }, { timestamps: true });
 
+invoiceSchema.index({ uhid: 1, createdAt: -1 });
+
 export const Invoice = mongoose.models.Invoice || mongoose.model('Invoice', invoiceSchema);

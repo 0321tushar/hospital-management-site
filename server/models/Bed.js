@@ -14,4 +14,7 @@ const bedSchema = new mongoose.Schema({
   diagnosis: { type: String, default: null }
 }, { timestamps: true });
 
+bedSchema.index({ status: 1 });
+bedSchema.index({ patientUhid: 1 });
+
 export const Bed = mongoose.models.Bed || mongoose.model('Bed', bedSchema);

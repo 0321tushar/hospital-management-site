@@ -31,4 +31,7 @@ const prescriptionSchema = new mongoose.Schema({
   advice: { type: String, default: '' }
 }, { timestamps: true });
 
+prescriptionSchema.index({ uhid: 1, createdAt: -1 });
+prescriptionSchema.index({ doctorId: 1, createdAt: -1 });
+
 export const Prescription = mongoose.models.Prescription || mongoose.model('Prescription', prescriptionSchema);
